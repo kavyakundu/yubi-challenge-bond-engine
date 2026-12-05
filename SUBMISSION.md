@@ -51,7 +51,7 @@ Environment: Python 3.14.6, NumPy 2.5.5, Intel x86-64, 8 logical CPUs, single-th
 * **At 10×:** bottlenecks are Python compile, certification, and memory (1M bonds ≈ 1 GB of flows; the solve turns memory-bound, hence 3.2 s not 1.6 s). Remedy: shard by bond id across processes (batch invariance makes shards exactly reproducible), cache compiled programs by (term-sheet hash, settle date), and port compile to Rust.
 
 ## 8. AI Assistance Audit Log
-Claude (Anthropic, via Claude Code) wrote most code under my direction; QuantLib and interval arithmetic were independent oracles. Full log: `notes/ai_audit_log.md`. AI-introduced flaws:
+Claude (Anthropic, via Claude Code) wrote some code under my direction; QuantLib and interval arithmetic were independent oracles. Full log: `notes/ai_audit_log.md`. AI-introduced flaws:
 1. **Off-by-one dropped every bond's principal**; batch paths agreed bit-for-bit (shared bug). Caught only by the independent scalar path.
 2. **First-period exponent** f·yf(settle, next) is wrong for 30/360 (non-additive); the standard is DSC = E − A. Caught by the 2,000-example QuantLib run, not the 150-example CI run.
 3. **Solver "no failure modes" claim** was false (overflow at 1e300, crawl at 1e-300); fixed by Newton in log space.
