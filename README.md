@@ -25,7 +25,7 @@ Without `make`:
 
 ```bash
 docker build -t yubi-bond-engine:1.0.0 .
-docker run --rm -v "$PWD/out:/app/out" yubi-bond-engine:1.0.0 demo
+mkdir -p out && docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/app/out" yubi-bond-engine:1.0.0 demo
 ```
 
 Other targets: `make test` runs the full invariant suite in the container. `make test-thorough` runs
@@ -44,9 +44,9 @@ Other targets: `make test` runs the full invariant suite in the container. `make
 ### Bring your own data (out-of-sample)
 
 ```bash
-docker run --rm -v "$PWD/mydata:/app/mydata" -v "$PWD/out:/app/out" yubi-bond-engine:1.0.0 \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/mydata:/app/mydata" -v "$PWD/out:/app/out" yubi-bond-engine:1.0.0 \
     run --data mydata --as-of 2026-12-04T16:00:00
-docker run --rm -v "$PWD/out:/app/out" yubi-bond-engine:1.0.0 generate --seed 42 --out out/m42  # fresh synthetic market
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/app/out" yubi-bond-engine:1.0.0 generate --seed 42 --out out/m42  # fresh synthetic market
 docker run --rm yubi-bond-engine:1.0.0 price --bonds data/sample/bonds.toml --id GSEC00000 --settle 2026-12-07 --clean 101.25
 ```
 
