@@ -1,6 +1,6 @@
 **Submission Header:** Problem 1 – High-Precision Bond Pricing Engine
-**Candidate Name:** [FULL NAME]
-**Institution & Roll Identifier:** VIT | [ROLL NUMBER]
+**Candidate Name:** Kavya Kundu
+**Institution & Roll Identifier:** VIT | 23BCE0027
 **GitHub Repository Link:** [URL]
 **Target Commit Hash:** [SHA]
 
