@@ -146,3 +146,13 @@ def test_cli_price(tmp_path, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["clean"] == pytest.approx(101.25, abs=1e-12)
     assert out["certified_abs_error"] < 1e-12
+
+
+def test_all_quotes_rejected_is_a_clean_error(market, tmp_path):
+    from bondengine.engine import NoValidQuotes
+    d, _ = market
+    q = tmp_path / "q.csv"
+    q.write_text("bond_id,timestamp,kind,value\nGHOST,2026-12-04T10:00:00,clean,99\n")
+    with pytest.raises(NoValidQuotes):
+        run_pipeline(d / "bonds.toml", q, d / "curve.csv", AS_OF, tmp_path / "o")
+    assert "UNKNOWN_BOND" in (tmp_path / "o" / "rejects.csv").read_text()

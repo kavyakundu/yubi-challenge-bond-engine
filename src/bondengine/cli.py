@@ -24,8 +24,15 @@ def cmd_generate(args) -> int:
     return 0
 
 
+def _load_calendars(args) -> None:
+    from .calendars import load_calendar
+    for f in getattr(args, "calendar_file", None) or []:
+        load_calendar(f)
+
+
 def cmd_run(args) -> int:
     from .engine import run_pipeline
+    _load_calendars(args)
     data = Path(args.data)
     s = run_pipeline(data / "bonds.toml", data / "quotes.csv", data / "curve.csv",
                      datetime.fromisoformat(args.as_of), Path(args.out),
@@ -69,6 +76,7 @@ def cmd_price(args) -> int:
     from .instruments import load_bonds
     from .kernel import Book
     import numpy as np
+    _load_calendars(args)
     bonds = {b.id: b for b in load_bonds(args.bonds)}
     b = bonds[args.id]
     settle = date.fromisoformat(args.settle) if args.settle else b.settlement_date(date.today())
@@ -133,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", default="out")
     r.add_argument("--as-of", default=DEFAULT_AS_OF)
     r.add_argument("--certify", type=int, default=None, help="certify a sample of N bonds (default: all)")
+    r.add_argument("--calendar-file", action="append", help="holiday calendar TOML (repeatable)")
     r.set_defaults(fn=cmd_run)
 
     d = sub.add_parser("demo", help="end-to-end: data, pipeline, fuzzer, benchmarks")
@@ -160,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--id", required=True)
     p.add_argument("--settle")
     p.add_argument("--measure", default="street", choices=["street", "xirr"])
+    p.add_argument("--calendar-file", action="append", help="holiday calendar TOML (repeatable)")
     q = p.add_mutually_exclusive_group(required=True)
     q.add_argument("--yield-pct", type=float)
     q.add_argument("--clean")

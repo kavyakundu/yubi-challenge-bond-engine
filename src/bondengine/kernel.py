@@ -243,8 +243,8 @@ class Book:
             for k, m in enumerate(self._m):
                 S[:m] += self._A[k, :m]
                 AE[:m] += self._A[k, :m] * self._E[k, :m]
-            with np.errstate(divide="ignore", invalid="ignore"):
-                xs = np.log(S / safe_t) / (AE / S)
+            with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                xs = np.log(S / safe_t) / (AE / S)  # inf => provably beyond X_MAX
         else:
             xs = np.ascontiguousarray(np.broadcast_to(np.asarray(x0, dtype=float), (n,))[o])
         # Jensen start is <= root, so a start beyond the cap proves infeasibility.

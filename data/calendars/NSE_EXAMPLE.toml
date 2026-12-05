@@ -1,0 +1,5 @@
+# Example exchange calendar: inherits IN fixed-date holidays, adds dated ones.
+# Replace with the official list for the year being priced.
+name = "NSE_EXAMPLE"
+base = "IN"
+holidays = [2026-12-25]

@@ -22,6 +22,18 @@ from .kernel import Book
 from .marketdata import QuoteKind, Reject, Rejection, load_curve_csv, parse_quotes, validate
 
 
+class NoValidQuotes(ValueError):
+    pass
+
+
+def _write_rejects(out_dir: Path, rejects: list[Rejection]) -> None:
+    with open(out_dir / "rejects.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["line", "bond_id", "reason", "detail"])
+        for r in sorted(rejects, key=lambda r: r.line):
+            w.writerow([r.line, r.bond_id, r.reason.value, r.detail])
+
+
 @dataclass
 class Timer:
     laps: dict[str, float] = field(default_factory=dict)
@@ -58,6 +70,9 @@ def run_pipeline(bonds_path: Path, quotes_path: Path, curve_path: Path, as_of: d
             rejects.append(Rejection(q.line, bid, Reject.MATURED, str(e)))
     accepted.sort(key=lambda x: x[0].id)
     t = tm.lap("compile", t)
+    if not accepted:
+        _write_rejects(out_dir, rejects)
+        raise NoValidQuotes(f"all {len(quotes)} parsed quotes were rejected; see {out_dir / 'rejects.csv'}")
 
     street = Book.from_compiled([c for _, c, _ in accepted])
     xirr_book = Book.from_compiled([x for _, _, x in accepted])
@@ -164,11 +179,7 @@ def run_pipeline(bonds_path: Path, quotes_path: Path, curve_path: Path, as_of: d
                         f"{risk['convexity'][i]:.6f}", f"{risk['dv01'][i]:.10f}", f"{risk['yield_elasticity'][i]:.8f}",
                         "" if math.isnan(cert_abs[i]) else f"{cert_abs[i]:.3e}",
                         "" if math.isnan(ywidth[i]) else f"{ywidth[i]:.3e}"])
-    with open(out_dir / "rejects.csv", "w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
-        w.writerow(["line", "bond_id", "reason", "detail"])
-        for r in sorted(rejects, key=lambda r: r.line):
-            w.writerow([r.line, r.bond_id, r.reason.value, r.detail])
+    _write_rejects(out_dir, rejects)
 
     reasons: dict[str, int] = {}
     for r in rejects:
