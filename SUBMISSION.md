@@ -2,7 +2,7 @@
 **Candidate Name:** Kavya Kundu
 **Institution & Roll Identifier:** VIT | 23BCE0027
 **GitHub Repository Link:** https://github.com/kavyakundu/yubi-challenge-bond-engine
-**Target Commit Hash:** [SHA]
+**Target Commit Hash:** a015ee53ddfb9e4fc49c526fcb596b23562054d6
 
 ## 1. Problem Definition
 Price bonds deterministically and fast across real conventions (day counts, stubs, calendars, ex-coupon, amortisation) from noisy data. The hard part is *trust*: a fast pricer silently wrong is worse than a slow one.
