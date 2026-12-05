@@ -1,0 +1,9 @@
+.venv
+out
+.git
+**/__pycache__
+**/*.pyc
+.hypothesis
+.pytest_cache
+notes
+*.egg-info

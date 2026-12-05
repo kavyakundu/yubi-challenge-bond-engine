@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bondengine"
+version = "1.0.0"
+description = "Verifiable, explainable fixed-income pricing engine (Yubi Engineering Campus Challenge, Problem 1)"
+readme = "README.md"
+requires-python = ">=3.12"
+# Exact pins; the hash-locked closure lives in requirements.lock / requirements-dev.lock.
+dependencies = ["numpy==2.5.5", "mpmath==1.4.1"]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "hypothesis==6.170.28", "QuantLib==1.44"]
+
+[project.scripts]
+bondengine = "bondengine.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"
+markers = ["slow: long-running property/fuzz tests"]
