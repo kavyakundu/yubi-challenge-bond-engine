@@ -10,6 +10,8 @@ Most pricing engines give you a number. This one gives you a number together wit
   price moves are broken down by exact Shapley attribution.
 - **evidence that it was attacked.** An evolutionary fuzzer searches for term sheets that break the
   invariants, and an independent check runs against QuantLib.
+- **an audit trail.** Every published price gets a hash-chained receipt holding everything needed to
+  reproduce it. `bondengine verify` replays the log and detects any edit, deletion or reordering.
 
 ## One command
 
@@ -38,6 +40,8 @@ Other targets: `make test` runs the full invariant suite in the container. `make
   DV01, elasticity, and the certified error and yield bracket
 - `out/rejects.csv`: every refused quote, with a reason code
 - `out/summary.json`
+- `out/receipts.jsonl`: one hash-chained, self-contained receipt per price (replay with
+  `verify out/receipts.jsonl`)
 - `out/hall_of_shame.json`: the nastiest term sheets the fuzzer found
 - `out/bench.json`
 
@@ -144,9 +148,10 @@ them.
 | `elasticity.py` | Price/yield elasticity, plus a logistic demand model with an optimal-markup quote |
 | `marketdata.py` | Exact-decimal quote parsing, typed rejection |
 | `fuzz.py` | Evolutionary adversarial search |
+| `receipts.py` | Hash-chained pricing receipts; replay verification with a machine-independent fallback via the proof path |
 | `bench.py`, `report.py`, `engine.py`, `cli.py` | Benchmarks, HTML report, pipeline, CLI |
 
-## Tests (`tests/`, 124 cases; 150 Hypothesis examples per property in CI, 2,000 with `thorough`)
+## Tests (`tests/`, 131 cases; 150 Hypothesis examples per property in CI, 2,000 with `thorough`)
 
 - **Parity with QuantLib 1.44** (an implementation we did not write): clean price, accrued, yield
   and modified duration on random bonds across all day counts, frequencies 1–12, stubs, EOM and
@@ -176,6 +181,11 @@ them.
   - settlement before issue, on maturity, or one day before a coupon
   - an out-of-sample market for 3 extra seeds
   - determinism: identical bytes across runs
+- **Receipts:** bit-identical replay; edited, deleted, reordered and re-signed forgeries are caught;
+  a simulated last-bit difference from another machine is accepted through the proof, not bit
+  equality.
+- **CI:** `.github/workflows/ci.yml` runs the suite from the hash lock, a thorough property run, and
+  `make run` inside the container with a 3-minute assertion.
 - **Regressions** (`test_regressions.py`): every bug that property tests or the fuzzer found is
   pinned here. See `notes/ai_audit_log.md`.
 

@@ -156,3 +156,13 @@ def test_all_quotes_rejected_is_a_clean_error(market, tmp_path):
     with pytest.raises(NoValidQuotes):
         run_pipeline(d / "bonds.toml", q, d / "curve.csv", AS_OF, tmp_path / "o")
     assert "UNKNOWN_BOND" in (tmp_path / "o" / "rejects.csv").read_text()
+
+
+def test_one_unsolvable_spread_does_not_abort_the_run(market, tmp_path, monkeypatch):
+    """A bond whose Z-spread is out of domain gets NaN for that field; the run completes."""
+    import bondengine.kernel as K
+    d, _ = market
+    monkeypatch.setattr(K, "X_MAX", 0.0005)  # spreads above 5bp now "unattainable"
+    s = run_pipeline(d / "bonds.toml", d / "quotes.csv", d / "curve.csv", AS_OF, tmp_path)
+    assert s["invariants"]["unsolvable_z_spread"] > 0
+    assert s["invariants"]["yield_certificates_failed"] == 0

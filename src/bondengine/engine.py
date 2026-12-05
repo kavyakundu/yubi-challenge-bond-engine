@@ -107,16 +107,18 @@ def run_pipeline(bonds_path: Path, quotes_path: Path, curve_path: Path, as_of: d
     dirty = risk["dirty"]
     t = tm.lap("risk", t)
 
-    xirr = xirr_book.solve_yield_from_dirty(dirty)
+    # Non-strict: one pathological bond yields NaN for that bond, never aborts the run.
+    xirr = xirr_book.yield_from_x(xirr_book.solve_x(dirty, strict=False)[0])
     t = tm.lap("xirr", t)
 
     curve = bootstrap(tenors, par)
     cb = CurveBook.from_compiled([c for _, c, _ in accepted])
-    zs = cb.z_spread(curve, dirty)
+    zs = cb.spread_book(curve).solve_x(dirty, strict=False)[0]
     t = tm.lap("curve_zspread", t)
 
-    node_d = cb.node_deltas(curve, zs)
-    quote_d = cb.quote_deltas(curve, par, spread=zs)
+    zs_ok = np.isfinite(zs)
+    node_d = cb.node_deltas(curve, np.nan_to_num(zs))[zs_ok]
+    quote_d = cb.quote_deltas(curve, par, spread=np.nan_to_num(zs))[zs_ok]
     t = tm.lap("adjoint_sensitivities", t)
 
     # ---- certification (proof path) -------------------------------------
@@ -137,8 +139,12 @@ def run_pipeline(bonds_path: Path, quotes_path: Path, curve_path: Path, as_of: d
 
     # ---- live invariant checks on the production run --------------------
     inv = {
-        "xirr_reprices_dirty": float(np.max(np.abs(xirr_book.dirty_price(xirr) - dirty) / dirty, initial=0.0)),
-        "z_spread_reprices_dirty": float(np.max(np.abs(cb.dirty(curve, zs) - dirty) / dirty, initial=0.0)),
+        "xirr_reprices_dirty": float(np.nanmax(np.abs(xirr_book.dirty_price(np.nan_to_num(xirr)) - dirty) / dirty
+                                               * np.where(np.isfinite(xirr), 1, np.nan), initial=0.0)),
+        "z_spread_reprices_dirty": float(np.nanmax(np.abs(cb.dirty(curve, np.nan_to_num(zs)) - dirty) / dirty
+                                                   * np.where(np.isfinite(zs), 1, np.nan), initial=0.0)),
+        "unsolvable_xirr": int((~np.isfinite(xirr)).sum()),
+        "unsolvable_z_spread": int((~np.isfinite(zs)).sum()),
         "reprice_matches_clean_quotes": float(np.max(np.abs(risk["clean"][is_clean] - np.array(
             [float(q.value) for q, c in zip(qs, is_clean) if c])), initial=0.0)),
         "positive_duration_and_convexity": bool(np.all(risk["modified_duration"] > 0) and np.all(risk["convexity"] > 0)),
@@ -154,9 +160,8 @@ def run_pipeline(bonds_path: Path, quotes_path: Path, curve_path: Path, as_of: d
     shift = np.array([0.0015, 0.0012, 0.0008, 0.0005, 0.0, -0.0003, -0.0005, -0.0006, -0.0006, -0.0007])
     shift = shift[: len(curve.times)] if len(shift) >= len(curve.times) else np.resize(shift, len(curve.times))
     curve1 = curve.with_rates(curve.rates + shift)
-    t1 = as_of.date() + timedelta(days=30)
     explanations = []
-    cand = [i for i, (b, c, _) in enumerate(accepted) if (b.maturity - c.settle).days > 400]
+    cand = [i for i, (b, c, _) in enumerate(accepted) if (b.maturity - c.settle).days > 400 and np.isfinite(zs[i])]
     for i in rng.choice(cand, size=min(explain_n, len(cand)), replace=False) if cand else []:
         b, c, _ = accepted[int(i)]
         s1 = float(zs[i]) + 0.0010
@@ -201,7 +206,8 @@ def run_pipeline(bonds_path: Path, quotes_path: Path, curve_path: Path, as_of: d
         "quotes_read": len(quotes) + sum(1 for r in rejects if r.reason is Reject.MALFORMED),
         "bonds_priced": len(accepted),
         "rejections": reasons,
-        "newton_iterations": {"mean": float(np.mean(newton_iters)), "max": int(np.max(newton_iters))},
+        "newton_iterations": {"mean": float(np.mean(newton_iters)) if newton_iters.size else 0.0,
+                              "max": int(np.max(newton_iters, initial=0))},
         "invariants": inv,
         "curve": {"tenors": list(map(float, curve.times)), "zero_rates_pct": [round(100 * r, 6) for r in curve.rates]},
         "portfolio_bp_sensitivity": {
