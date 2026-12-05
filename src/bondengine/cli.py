@@ -96,6 +96,13 @@ def cmd_price(args) -> int:
     return 0
 
 
+def cmd_verify(args) -> int:
+    from .receipts import verify_receipts
+    rep = verify_receipts(Path(args.receipts)).as_dict()
+    _p(json.dumps(rep, indent=2))
+    return 0 if rep["ok"] else 1
+
+
 def cmd_demo(args) -> int:
     t0 = time.perf_counter()
     data = Path(args.data)
@@ -111,6 +118,10 @@ def cmd_demo(args) -> int:
     s = run_pipeline(data / "bonds.toml", data / "quotes.csv", data / "curve.csv",
                      datetime.fromisoformat(DEFAULT_AS_OF), out, certify_n=None)
     _print_summary(s, out)
+    from .receipts import verify_receipts
+    vr = verify_receipts(out / "receipts.jsonl")
+    _p(f"  receipts: {vr.total} written, replayed {vr.bit_identical} bit-identical, "
+       f"{vr.within_certified_bound} within proven bound, {len(vr.failures)} failed; head {vr.head[:16]}...")
     _p("[3/4] adversarial fuzzer (bounded budget)")
     from .fuzz import run_fuzz
     rep = run_fuzz(generations=12, population=48, seed=args.seed, out_path=out / "hall_of_shame.json", time_budget=40)
@@ -120,7 +131,8 @@ def cmd_demo(args) -> int:
     b = run_bench(quick=True, out_path=out / "bench.json")
     for k, v in b["headline"].items():
         _p(f"  {k}: {v}")
-    ok = s["invariants"]["yield_certificates_failed"] == 0 and rep["summary"]["invariant_violations"] == 0
+    ok = (s["invariants"]["yield_certificates_failed"] == 0 and rep["summary"]["invariant_violations"] == 0
+          and vr.ok)
     _p(f"\nDONE in {time.perf_counter() - t0:.1f}s - {'ALL INVARIANTS HOLD' if ok else 'INVARIANT VIOLATION'}; open {out / 'report.html'}")
     return 0 if ok else 1
 
@@ -158,6 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--time-budget", type=float, default=600)
     f.add_argument("--out", default="out")
     f.set_defaults(fn=cmd_fuzz)
+
+    v = sub.add_parser("verify", help="replay and audit a receipts.jsonl log")
+    v.add_argument("receipts", nargs="?", default="out/receipts.jsonl")
+    v.set_defaults(fn=cmd_verify)
 
     b = sub.add_parser("bench", help="throughput / latency benchmarks")
     b.add_argument("--quick", action="store_true")

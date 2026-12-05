@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: invariant suite (hash-locked deps)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.6"
+      - name: Install (hash-locked, no resolver)
+        run: python -m pip install --require-hashes --no-deps -r requirements-dev.lock
+      - name: Tests (150 Hypothesis examples per property)
+        run: python -m pytest
+      - name: Thorough property run (2,000 examples per property)
+        env:
+          HYPOTHESIS_PROFILE: thorough
+        run: python -m pytest tests/test_daycount.py tests/test_quantlib_parity.py tests/test_pricing_invariants.py tests/test_kernel_and_certify.py
+
+  docker:
+    name: one-command run in the pinned container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: make run (build + demo, must finish under 3 minutes)
+        run: |
+          start=$(date +%s)
+          make run
+          end=$(date +%s)
+          echo "make run took $((end - start)) s"
+          test $((end - start)) -lt 180
+      - name: Verify the receipts the demo produced
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/app/out" yubi-bond-engine:1.0.0 verify out/receipts.jsonl
+      - name: Test suite inside the container
+        run: make test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-output
+          path: out/

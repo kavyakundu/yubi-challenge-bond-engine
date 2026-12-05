@@ -83,7 +83,9 @@ def run_pipeline(bonds_path: Path, quotes_path: Path, curve_path: Path, as_of: d
 
     # Clean quotes -> yields (batch Newton); yield quotes -> prices (batch eval).
     y = np.where(is_clean, np.nan, qval)
-    dirty_target = qval + street.accrued
+    # Exact quote + exact accrued, rounded once (not float(q) + float(acc): two roundings).
+    dirty_target = np.array([float(q.value + c.accrued) if q.kind is QuoteKind.CLEAN else np.nan
+                             for q, (_, c, _) in zip(qs, accepted)])
     if is_clean.any():
         idx = np.nonzero(is_clean)[0]
         x, iters = street.select(idx).solve_x(dirty_target[idx], strict=False)
@@ -180,6 +182,13 @@ def run_pipeline(bonds_path: Path, quotes_path: Path, curve_path: Path, as_of: d
                         "" if math.isnan(cert_abs[i]) else f"{cert_abs[i]:.3e}",
                         "" if math.isnan(ywidth[i]) else f"{ywidth[i]:.3e}"])
     _write_rejects(out_dir, rejects)
+    from .receipts import PricedRecord, write_receipts
+    t = time.perf_counter()
+    head = write_receipts(out_dir / "receipts.jsonl", (
+        PricedRecord(b, c.settle, Measure.STREET, qs[i].kind.value, qs[i].value, float(y[i]), float(dirty[i]),
+                     None if math.isnan(cert_abs[i]) else float(cert_abs[i]))
+        for i, (b, c, _) in enumerate(accepted)), as_of.isoformat())
+    tm.lap("receipts", t)
 
     reasons: dict[str, int] = {}
     for r in rejects:
@@ -201,6 +210,7 @@ def run_pipeline(bonds_path: Path, quotes_path: Path, curve_path: Path, as_of: d
         },
         "explain": [{"bond": a.bond_id, "total": a.total, "shapley": a.shapley, "waterfalls": a.waterfalls}
                     for a in explanations],
+        "receipts": {"file": "receipts.jsonl", "count": len(accepted), "head_hash": head},
         "timings_ms": tm.laps,
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
