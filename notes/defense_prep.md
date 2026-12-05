@@ -165,6 +165,35 @@ Two readings, both implemented:
   new compilers feeding the same kernel.
 - A native (Rust) compile step.
 
+## Receipts and audit
+
+**Q: How would an auditor check a price you published last week?**
+
+Every price has a receipt in `receipts.jsonl`. It holds the full canonical term sheet, including the
+calendar definition, plus the settlement date, the exact quote, the engine version, and the outputs
+as exact float hex. Run `bondengine verify` and it recomputes every receipt.
+
+**Q: What stops someone editing the log?**
+
+The receipts form a SHA-256 hash chain: each receipt embeds the previous one's hash.
+- An edit, a deletion or a reordering breaks the chain.
+- A forger who re-signs the whole chain is still caught, because the numbers are recomputed from
+  the inputs.
+
+**Q: Floats differ across CPUs. Won't replay fail on another machine?**
+
+If the replay isn't bit-identical, verification falls back to the interval-arithmetic proof. That
+proof uses pure integer and mpmath arithmetic, so it gives the same answer on every machine. The
+receipt passes only if its published price lies within its published, proven error bound of the
+exact price. All of this is tested, including a simulated last-bit difference.
+
+**Q: Did building receipts find anything?**
+
+Yes. Replay was bit-identical for only 1,648 of 2,000 prices on the *same* machine. The pipeline
+built the solve target as `float(quote) + float(accrued)` (two roundings) while replay used
+`float(quote + accrued)` (one rounding). We switched the pipeline to the exact form, and now
+2,000/2,000 replay bit-identically.
+
 ## Live "modified constraint" drills
 
 Practise these before the session:
@@ -186,6 +215,6 @@ Practise these before the session:
 | Max proven price error, 2,000-bond market | 3.9e-14 absolute |
 | Max proven yield bracket | 6.1e-14 |
 | Certified yields | 1,703 / 1,703 |
-| Tests | 124, with 150 Hypothesis examples per property in CI and 2,000 in `thorough` mode |
+| Tests | 131, with 150 Hypothesis examples per property in CI and 2,000 in `thorough` mode |
 | Fuzz campaign | 15 minutes, 6,048 term sheets, 1 crash found and fixed |
 | Demo end to end | 16 s |
