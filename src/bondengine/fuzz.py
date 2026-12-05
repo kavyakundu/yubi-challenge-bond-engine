@@ -219,7 +219,8 @@ def run_fuzz(generations: int = 40, population: int = 64, seed: int = 1,
         for msg in _batch_invariance(evals, rng):
             violations.append({"violations": [msg]})
         scored = sorted((e for e in evals if e.status == "ok"), key=lambda e: e.score, reverse=True)
-        hall = sorted(hall + scored[:5], key=lambda e: e.score, reverse=True)[:10]
+        uniq = {json.dumps(e.genome.__dict__, sort_keys=True): e for e in hall + scored[:5]}
+        hall = sorted(uniq.values(), key=lambda e: e.score, reverse=True)[:10]
         elite = [e.genome for e in scored[: max(4, population // 4)]] or [_random_genome(rng)]
         pop = [_mutate(rng.choice(elite), rng) for _ in range(population * 3 // 4)]
         pop += [_random_genome(rng) for _ in range(population - len(pop))]

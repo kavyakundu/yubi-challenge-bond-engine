@@ -38,6 +38,7 @@ from .compile import Compiled
 X_MIN = float(np.log(0.01))
 X_MAX = float(np.log(100.0))
 MAX_NEWTON = 200
+CHUNK = 16384  # bonds per cache block (accumulators ~128 KiB each)
 
 
 class SolveError(ValueError):
@@ -113,6 +114,21 @@ class Book:
 
     # ------------------------------------------------------ core evaluation
     def _eval_sorted(self, xs: np.ndarray, order: int):
+        """Evaluate in blocks of CHUNK bonds so the per-bond accumulators stay in
+        cache. Results cannot depend on the blocking: each bond's arithmetic is
+        independent of every other bond's (batch invariance)."""
+        n = xs.shape[0]
+        if n <= CHUNK:
+            return self._eval_block(xs, order, 0)
+        outs = [np.empty(n) for _ in range(order + 1)]
+        for lo in range(0, n, CHUNK):
+            hi = min(n, lo + CHUNK)
+            res = self._eval_block(xs[lo:hi], order, lo)
+            for o, r in zip(outs, res):
+                o[lo:hi] = r
+        return tuple(outs)
+
+    def _eval_block(self, xs: np.ndarray, order: int, lo: int):
         n = xs.shape[0]
         s = np.zeros(n)
         c = np.zeros(n)
@@ -121,8 +137,11 @@ class Book:
         term = np.empty(n)
         t = np.empty(n)
         bp = np.empty(n)
-        for k, m in enumerate(self._m):
-            a, e, x = self._A[k, :m], self._E[k, :m], xs[:m]
+        for k, m_all in enumerate(self._m):
+            m = min(m_all - lo, n)
+            if m <= 0:
+                break  # sorted by length: no later slot touches this block
+            a, e, x = self._A[k, lo:lo + m], self._E[k, lo:lo + m], xs[:m]
             tm, tt, tb, sm, cm = term[:m], t[:m], bp[:m], s[:m], c[:m]
             np.multiply(e, x, out=tm)
             np.negative(tm, out=tm)
@@ -258,8 +277,30 @@ class Book:
                 p_floor = self._eval_sorted(np.full(n, X_MIN), 0)[0]
             ok &= ~(low & ~(p_floor >= safe_t))
 
-        active = ok.copy()
         iters = np.zeros(n, dtype=np.int64)
+        if n <= CHUNK:
+            self._newton(xs, safe_t, ok, iters)
+        else:
+            for lo in range(0, n, CHUNK):
+                hi = min(n, lo + CHUNK)
+                blk = self._sub_sorted(np.arange(lo, hi))
+                xb, okb, itb = xs[lo:hi].copy(), ok[lo:hi].copy(), iters[lo:hi].copy()
+                blk._newton(xb, safe_t[lo:hi], okb, itb)
+                xs[lo:hi], ok[lo:hi], iters[lo:hi] = xb, okb, itb
+        ok &= xs <= X_MAX
+        if strict and not np.all(ok):
+            raise SolveError(f"{int((~ok).sum())} target(s) outside the attainable price range")
+        xs = np.where(ok, xs, np.nan)
+        x = np.empty(n)
+        x[o] = xs
+        it = np.empty(n, dtype=np.int64)
+        it[o] = iters
+        return x, it
+
+    def _newton(self, xs: np.ndarray, safe_t: np.ndarray, ok: np.ndarray, iters: np.ndarray) -> None:
+        """Monotone log-space Newton, in place, on sorted-order arrays."""
+        n = self._n
+        active = ok.copy()
         # Working set: evaluate the whole (current) book while most rows are
         # active; compact to the active rows once fewer than half remain, so
         # the stragglers' extra iterations don't cost a full sweep each.
@@ -294,15 +335,6 @@ class Book:
             active[work[act_w & done]] = False
         if np.any(active):
             raise SolveError("Newton failed to reach its fixed point")
-        ok &= xs <= X_MAX
-        if strict and not np.all(ok):
-            raise SolveError(f"{int((~ok).sum())} target(s) outside the attainable price range")
-        xs = np.where(ok, xs, np.nan)
-        x = np.empty(n)
-        x[o] = xs
-        it = np.empty(n, dtype=np.int64)
-        it[o] = iters
-        return x, it
 
     def _sub_sorted(self, idx_sorted: np.ndarray) -> "Book":
         """Sub-book from *sorted* positions, preserving sorted order (no re-sort)."""
@@ -310,6 +342,7 @@ class Book:
         b._n = idx_sorted.size
         b._order = np.arange(b._n)
         ns = self.nflows[self._order][idx_sorted]
+        b.nflows = ns  # sub-books are already in sorted order (_order = identity)
         K = int(ns.max(initial=0))
         b._A = np.ascontiguousarray(self._A[:K, idx_sorted])
         b._E = np.ascontiguousarray(self._E[:K, idx_sorted])

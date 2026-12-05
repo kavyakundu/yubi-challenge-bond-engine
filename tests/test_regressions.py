@@ -56,3 +56,21 @@ HALL = Path(__file__).parent / "fuzz_regressions.json"
 def test_fuzzer_hall_of_shame_cases_stay_fixed(case):
     ev = evaluate(Genome(**case["genome"]))
     assert ev.status in ("ok", "rejected"), ev.violations
+
+
+def test_icma_stub_notional_period_is_anchored_on_the_maturity_grid():
+    """Maturity Aug 29: the regular grid is Feb 28 / Aug 29, so the short first stub
+    (Sep 1 2000 -> Feb 28 2001) is measured against Aug 29 2000 -> Feb 28 2001 (183 days),
+    not QuantLib's Feb 28 - 6m = Aug 28 (184 days)."""
+    b = make_bond(issue=D(2000, 9, 1), maturity=D(2003, 8, 29), frequency=2, daycount="ACT/ACT-ICMA", coupon="0")
+    p0 = b.periods[0]
+    assert (p0.ref_start, p0.ref_end) == (D(2000, 8, 29), D(2001, 2, 28))
+    assert b.accrual(p0.start, p0.end, p0) == Fraction(180, 2 * 183)
+
+
+def test_icma_long_first_walk_is_iterative():
+    """Fuzzer (seed 2026): a ~995-year zero with a long first period blew the recursion limit."""
+    b = make_bond(issue=D(2038, 9, 6), maturity=D(3033, 6, 10), frequency=0, daycount="ACT/ACT-ICMA",
+                  coupon="0", stub="long_first")
+    c = compile_bond(b, D(2483, 1, 1))
+    assert len(c.exponents) == 1 and c.exponents[0] > 549

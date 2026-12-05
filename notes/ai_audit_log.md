@@ -40,3 +40,25 @@ mpmath interval arithmetic used as independent oracles to catch AI mistakes.
   generated a settlement date before a 31st): price 25.9557 vs 25.9718 on a 12-year 30/360 zero.
 * **Fix.** `e0 = f * (yf(start, end) - yf(start, settle))`. Regression test pinned in
   `tests/test_regressions.py`.
+
+## Incident 4 — recursive ICMA stub walk (found by the evolutionary fuzzer)
+
+* **What the AI wrote.** The long-first-period branch of ACT/ACT-ICMA recursed once per notional
+  reference period.
+* **Found by.** The 15-minute fuzz campaign (seed 2026, 6,048 term sheets) evolved a zero-coupon
+  ICMA bond with a ~995-year first period: `RecursionError`, i.e. a crash escaping the conventions
+  layer, which the fuzzer classifies as an invariant violation.
+* **Fix.** Iterative walk anchored at the reference start (mirrors the forward walk). Genome pinned
+  in `tests/fuzz_regressions.json`; explicit case in `test_regressions.py`.
+
+## Deliberate divergences from QuantLib (not bugs; documented and pinned)
+
+1. **Single-period irregular ICMA bonds.** QuantLib's schedule-aware ISMA mode yields 200/532 for a
+   200-day annual bond; ICMA Rule 251's notional annual period gives 200/366. We follow ICMA.
+2. **Stub notional periods on clamped dates.** For maturity Aug 29 the regular grid is
+   Feb 28 / Aug 29; we measure a short first stub against Aug 29 -> Feb 28 (the grid), QuantLib
+   against Feb 28 - 6m = Aug 28.
+3. **30/360 on reversed dates.** We define yf(b, a) = -yf(a, b); QuantLib applies the day rules to
+   the reversed pair. Never reached in pricing.
+4. **Last-ulp day-count differences.** We return the exact rational rounded once; QuantLib
+   accumulates in floats.

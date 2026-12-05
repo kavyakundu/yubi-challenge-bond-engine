@@ -212,11 +212,13 @@ class CurveBook:
         g = -self.T * pv  # dPV/dr(t) for each flow
         j, j1, w = curve.weights(self.T)
         n_nodes = len(curve.times)
-        out = np.zeros((self.A.shape[1], n_nodes))
-        cols = np.broadcast_to(np.arange(self.A.shape[1]), self.A.shape)
-        np.add.at(out, (cols, j), g * w)
-        np.add.at(out, (cols, j1), g * (1 - w))
-        return out
+        nb = self.A.shape[1]
+        cols = np.broadcast_to(np.arange(nb), self.A.shape)
+        # Scatter-add each flow's gradient onto its two interpolation nodes.
+        # bincount is a single pass (np.add.at is ~10x slower for this).
+        flat = np.concatenate([(cols * n_nodes + j).ravel(), (cols * n_nodes + j1).ravel()])
+        wts = np.concatenate([(g * w).ravel(), (g * (1 - w)).ravel()])
+        return np.bincount(flat, weights=wts, minlength=nb * n_nodes).reshape(nb, n_nodes)
 
     def spread_delta(self, curve: ZeroCurve, spread: np.ndarray | float = 0.0) -> np.ndarray:
         s = np.broadcast_to(np.asarray(spread, dtype=float), (self.A.shape[1],))

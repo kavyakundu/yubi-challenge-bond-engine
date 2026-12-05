@@ -32,6 +32,11 @@ def build(p):
                   coupon=str(Fraction(p["coupon_bp"], 100)), stub=p["stub"])
     settle = p["issue"] + timedelta(days=int(p["settle_frac"] * p["tenor_days"]))
     assume(settle < mat)
+    try:
+        compile_bond(b, settle)
+    except SettlementError as e:  # e.g. 30/360 zero time to the last flow: yield undefined
+        assert "yield undefined" in str(e)
+        assume(False)
     return b, settle
 
 

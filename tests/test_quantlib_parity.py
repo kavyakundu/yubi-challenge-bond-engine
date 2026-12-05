@@ -12,7 +12,7 @@ import pytest
 import QuantLib as ql
 from hypothesis import assume, given, strategies as st
 
-from bondengine.compile import compile_bond
+from bondengine.compile import SettlementError, compile_bond
 from bondengine.dates import is_month_end
 from bondengine.kernel import Book
 
@@ -66,7 +66,18 @@ def test_price_accrued_yield_duration_parity(issue, tenor_days, freq, dc, coupon
     coupon = coupon_bp / 1e4
     ours = make_bond(issue=issue, maturity=maturity, frequency=freq, daycount=dc,
                      coupon=str(coupon_bp / 100), eom=eom)
-    c = compile_bond(ours, settle)
+    if dc == "ACT/ACT-ICMA" and ours.periods[0].stub:
+        # Deliberate divergence: we anchor the stub's notional period on the
+        # maturity grid; QuantLib uses (coupon end - tenor), which inherits a
+        # Feb clamp (Aug 29 grid vs Aug 28). Pinned in test_regressions.py.
+        from bondengine.dates import add_months
+        p0 = ours.periods[0]
+        assume(p0.ref_start == add_months(p0.end, -12 // freq))
+    try:
+        c = compile_bond(ours, settle)
+    except SettlementError as e:
+        assert "yield undefined" in str(e)  # 30/360, zero time to the only remaining flow
+        return
     bk = Book.from_compiled([c])
     r = bk.risk_one(0, y)
 

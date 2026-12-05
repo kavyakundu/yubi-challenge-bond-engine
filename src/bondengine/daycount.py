@@ -89,12 +89,25 @@ def _act_act_icma(d1: date, d2: date, ref_start: date, ref_end: date, freq: int)
     if d2 <= ref_end:
         if d1 >= ref_start:
             return Fraction((d2 - d1).days, freq * ref_days)
-        prev_ref = add_months(ref_start, -months, eom=is_month_end(ref_start))
+        # Long first period: walk back through notional periods anchored at
+        # ref_start (iteratively -- a recursive walk overflowed the stack on a
+        # 995-year zero found by the fuzzer).
+        eom = is_month_end(ref_start)
+        total = Fraction(0)
+        hi = d2
         if d2 > ref_start:
-            return _act_act_icma(d1, ref_start, prev_ref, ref_start, freq) + _act_act_icma(
-                ref_start, d2, ref_start, ref_end, freq
-            )
-        return _act_act_icma(d1, d2, prev_ref, ref_start, freq)
+            total += Fraction((d2 - ref_start).days, freq * ref_days)
+            hi = ref_start
+        k = 0
+        while True:
+            p_end = add_months(ref_start, -k * months, eom)
+            p_start = add_months(ref_start, -(k + 1) * months, eom)
+            a, b = max(d1, p_start), min(hi, p_end)
+            if b > a:
+                total += Fraction((b - a).days, freq * (p_end - p_start).days)
+            if d1 >= p_start:
+                return total
+            k += 1
     if d1 < ref_start:
         raise ValueError("ICMA: accrual period straddles both ends of its reference period")
     total = _act_act_icma(d1, ref_end, ref_start, ref_end, freq)

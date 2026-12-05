@@ -138,3 +138,17 @@ def test_attainable_extremes_solve():
     p = bk.dirty_price(y)
     x, _ = bk.solve_x(p, strict=False)
     assert np.allclose(x[ok], x_true[ok], rtol=1e-12, atol=1e-13)
+
+
+def test_cache_blocking_does_not_change_results(monkeypatch):
+    """Blocked evaluation/solve must be bit-identical to unblocked (batch invariance)."""
+    import bondengine.kernel as K
+    rng = np.random.default_rng(9)
+    bk = Book.from_compiled(UNIVERSE)
+    y = rng.uniform(0.0, 0.2, len(UNIVERSE))
+    p_ref = bk.dirty_price(y)
+    x_ref, _ = bk.solve_x(p_ref)
+    monkeypatch.setattr(K, "CHUNK", 7)
+    assert np.array_equal(bk.dirty_price(y), p_ref)
+    assert np.array_equal(bk.solve_x(p_ref)[0], x_ref)
+    assert np.array_equal(bk.risk(y)["convexity"], Book.from_compiled(UNIVERSE).risk(y)["convexity"])

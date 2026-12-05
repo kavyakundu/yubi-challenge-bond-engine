@@ -1,0 +1,114 @@
+[
+ {
+  "source": "fuzz seed 2026: RecursionError in ICMA long-first walk",
+  "genome": {
+   "issue_ord": 744259,
+   "tenor_days": 363260,
+   "settle_frac": 0.4467691268768425,
+   "freq": 0,
+   "daycount": "ACT/ACT-ICMA",
+   "coupon_bp": 0,
+   "eom": true,
+   "stub": "long_first",
+   "ex_days": 13,
+   "yield_bp": 19507,
+   "month_end_maturity": false
+  }
+ },
+ {
+  "source": "fuzz seed 2026 hall of shame, rel err bound 2.68e-13",
+  "genome": {
+   "issue_ord": 745715,
+   "tenor_days": 253364,
+   "settle_frac": 0.40622246821458097,
+   "freq": 12,
+   "daycount": "30/360",
+   "coupon_bp": 0,
+   "eom": false,
+   "stub": "long_final",
+   "ex_days": 5,
+   "yield_bp": 17348,
+   "month_end_maturity": true
+  }
+ },
+ {
+  "source": "fuzz seed 2026 hall of shame, rel err bound 2.68e-13",
+  "genome": {
+   "issue_ord": 745713,
+   "tenor_days": 253364,
+   "settle_frac": 0.40622246821458097,
+   "freq": 12,
+   "daycount": "30E/360",
+   "coupon_bp": 0,
+   "eom": false,
+   "stub": "short_final",
+   "ex_days": 0,
+   "yield_bp": 17348,
+   "month_end_maturity": true
+  }
+ },
+ {
+  "source": "fuzz seed 2026 hall of shame, rel err bound 2.68e-13",
+  "genome": {
+   "issue_ord": 745713,
+   "tenor_days": 253364,
+   "settle_frac": 0.40622246821458097,
+   "freq": 12,
+   "daycount": "30E/360",
+   "coupon_bp": 0,
+   "eom": true,
+   "stub": "short_final",
+   "ex_days": 0,
+   "yield_bp": 17348,
+   "month_end_maturity": true
+  }
+ },
+ {
+  "source": "fuzz seed 2026 hall of shame, rel err bound 2.68e-13",
+  "genome": {
+   "issue_ord": 745715,
+   "tenor_days": 253364,
+   "settle_frac": 0.40622246821458097,
+   "freq": 12,
+   "daycount": "30/360",
+   "coupon_bp": 0,
+   "eom": true,
+   "stub": "long_final",
+   "ex_days": 5,
+   "yield_bp": 17348,
+   "month_end_maturity": true
+  }
+ },
+ {
+  "source": "fuzz seed 2026 hall of shame, rel err bound 2.68e-13",
+  "genome": {
+   "issue_ord": 745713,
+   "tenor_days": 253364,
+   "settle_frac": 0.40622246821458097,
+   "freq": 12,
+   "daycount": "30E/360",
+   "coupon_bp": 0,
+   "eom": false,
+   "stub": "short_final",
+   "ex_days": 2,
+   "yield_bp": 17348,
+   "month_end_maturity": true
+  }
+ },
+ {
+  "source": "fuzz seed 2026 hall of shame, rel err bound 2.68e-13",
+  "genome": {
+   "issue_ord": 745745,
+   "tenor_days": 253364,
+   "settle_frac": 0.40622246821458097,
+   "freq": 12,
+   "daycount": "30E/360",
+   "coupon_bp": 0,
+   "eom": true,
+   "stub": "short_final",
+   "ex_days": 3,
+   "yield_bp": 17348,
+   "month_end_maturity": true
+  }
+ }
+]
