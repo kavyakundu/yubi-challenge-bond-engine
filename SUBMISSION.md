@@ -1,7 +1,7 @@
 **Submission Header:** Problem 1 – High-Precision Bond Pricing Engine
 **Candidate Name:** Kavya Kundu
 **Institution & Roll Identifier:** VIT | 23BCE0027
-**GitHub Repository Link:** [URL]
+**GitHub Repository Link:** https://github.com/kavyakundu/yubi-challenge-bond-engine
 **Target Commit Hash:** [SHA]
 
 ## 1. Problem Definition
