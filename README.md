@@ -146,7 +146,7 @@ them.
 | `fuzz.py` | Evolutionary adversarial search |
 | `bench.py`, `report.py`, `engine.py`, `cli.py` | Benchmarks, HTML report, pipeline, CLI |
 
-## Tests (`tests/`, 113 cases; 150 Hypothesis examples per property in CI, 2,000 with `thorough`)
+## Tests (`tests/`, 124 cases; 150 Hypothesis examples per property in CI, 2,000 with `thorough`)
 
 - **Parity with QuantLib 1.44** (an implementation we did not write): clean price, accrued, yield
   and modified duration on random bonds across all day counts, frequencies 1–12, stubs, EOM and

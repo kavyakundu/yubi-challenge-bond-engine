@@ -125,7 +125,7 @@ The bottlenecks are Python-level compile and certification.
 The curve z is defined implicitly by the bootstrap residuals G(z, q) = 0. By the implicit-function
 theorem, dz/dq = −J_z⁻¹·J_q, so dP/dq = −(J_z⁻ᵀ·∇_z P)ᵀ·J_q. That is one linear solve for the
 whole portfolio. It's exact (independent of how tightly the bootstrap converged), verified against
-central finite differences with a full re-bootstrap, and about 30× faster than bumping
+central finite differences with a full re-bootstrap, and 13–40× faster than bumping (the gap grows with the number of quotes)
 (`curve.py::quote_deltas`).
 
 **Q: Why Shapley for P&L?**
@@ -175,3 +175,17 @@ Practise these before the session:
 - **"Yield on a different basis."** Use `--measure xirr`, or compile with `Measure.XIRR`.
 - **"New day count."** Add an enum entry and a branch in `daycount.year_fraction`, add a QuantLib
   parity entry, and every invariant test runs on it automatically.
+
+## Numbers to have at your fingertips (from `out/bench_full/bench.json` and the demo)
+
+| Measure | Value |
+|---|---|
+| Batch pricing | 5.4M bonds/s at 100k; 3.2M/s at 1M |
+| Yield solve | 634k bonds/s; 4.25 Newton iterations on average, max 6 |
+| Single-bond risk latency | p50 17 µs (hot path), 347 µs including compile |
+| Max proven price error, 2,000-bond market | 3.9e-14 absolute |
+| Max proven yield bracket | 6.1e-14 |
+| Certified yields | 1,703 / 1,703 |
+| Tests | 124, with 150 Hypothesis examples per property in CI and 2,000 in `thorough` mode |
+| Fuzz campaign | 15 minutes, 6,048 term sheets, 1 crash found and fixed |
+| Demo end to end | 16 s |
